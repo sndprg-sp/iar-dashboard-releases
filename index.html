@@ -209,11 +209,11 @@
       </div>
 
       <div class="dl">
-        <a class="btn primary" href="https://github.com/sndprg-sp/iar-dashboard-releases/releases/latest/download/IAR-Dashboard-mac.dmg">
+        <a class="btn primary" id="dl-mac" href="https://github.com/sndprg-sp/iar-dashboard-releases/releases/latest/download/IAR-Dashboard-mac.dmg">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.365 1.43c0 1.14-.42 2.2-1.12 2.98-.76.85-2 1.5-3.02 1.42-.12-1.08.44-2.24 1.1-2.96.76-.82 2.06-1.42 3.04-1.44zM20.9 17.1c-.55 1.27-.82 1.83-1.53 2.95-.99 1.57-2.38 3.53-4.1 3.54-1.52.02-1.91-.99-3.99-.98-2.08.01-2.51 1-4.04.97-1.71-.02-3.02-1.78-4.01-3.35-2.77-4.37-3.06-9.5-1.35-12.22 1.21-1.94 3.12-3.06 4.92-3.06 1.83 0 2.98 1.01 4.49 1.01 1.47 0 2.36-1.01 4.48-1.01 1.6 0 3.3.87 4.51 2.37-3.96 2.17-3.32 7.83.16 9.76z"/></svg>
           <span class="label"><b>Download for Mac</b><span>Apple silicon · macOS 12+</span></span>
         </a>
-        <a class="btn" href="https://github.com/sndprg-sp/iar-dashboard-releases/releases/latest/download/IAR-Dashboard-windows.exe">
+        <a class="btn" id="dl-win" href="https://github.com/sndprg-sp/iar-dashboard-releases/releases/latest/download/IAR-Dashboard-windows.exe">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.1 10.4 4v7.3H3V5.1zM10.4 12.7V20L3 18.9v-6.2h7.4zM11.3 3.85 21 2.5v8.8h-9.7V3.85zM21 12.7v8.8l-9.7-1.35v-7.45H21z"/></svg>
           <span class="label"><b>Download for Windows</b><span>Windows 10+</span></span>
         </a>
@@ -262,12 +262,26 @@
         })
       }
 
+      // The release's own numbered installer (IAR-Dashboard-1.2.0-arm64.dmg), so the downloaded
+      // file says which version it is. The buttons' fixed-name links stay as the fallback if the
+      // lookup fails or the asset isn't there.
+      var INSTALLERS = { mac: /-arm64\.dmg$/, win: /^IAR-Dashboard-Setup-.*\.exe$/ }
+      function installerUrl(release, kind) {
+        var asset = (release.assets || []).filter(function (a) { return INSTALLERS[kind].test(a.name) })[0]
+        return asset ? asset.browser_download_url : null
+      }
+
       fetch('https://api.github.com/repos/sndprg-sp/iar-dashboard-releases/releases?per_page=15')
         .then(function (r) { return r.ok ? r.json() : null })
         .then(function (all) {
           if (!Array.isArray(all)) return
           var stable = all.filter(function (r) { return !r.prerelease && !r.draft && r.tag_name })
           if (stable.length === 0) return
+
+          ;['mac', 'win'].forEach(function (kind) {
+            var url = installerUrl(stable[0], kind)
+            if (url) document.getElementById('dl-' + kind).href = url
+          })
 
           var when = humanDate(stable[0].published_at)
           document.getElementById('ver').textContent =
@@ -288,11 +302,12 @@
             date.textContent = humanDate(release.published_at) || ''
             row.appendChild(version)
             row.appendChild(date)
-            // Every release carries these version-less aliases alongside its numbered artefacts.
-            ;[['Mac', 'IAR-Dashboard-mac.dmg'], ['Windows', 'IAR-Dashboard-windows.exe']].forEach(
+            // The numbered installer if the release has one, else its version-less alias.
+            ;[['Mac', 'IAR-Dashboard-mac.dmg', 'mac'], ['Windows', 'IAR-Dashboard-windows.exe', 'win']].forEach(
               function (pair) {
                 var link = document.createElement('a')
-                link.href = REPO + '/releases/download/' + encodeURIComponent(tag) + '/' + pair[1]
+                link.href = installerUrl(release, pair[2]) ||
+                  REPO + '/releases/download/' + encodeURIComponent(tag) + '/' + pair[1]
                 link.textContent = pair[0]
                 row.appendChild(link)
               }
